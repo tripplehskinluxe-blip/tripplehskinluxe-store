@@ -28,7 +28,7 @@ function Inner() {
         const d = await r.json(); last = d;
         if (!stop && r.ok && d.payment_url && d.payment_status === 'unpaid' && tries >= 2) setS((p) => (p.phase === 'loading' ? { phase: 'pending', order: d } : p));
         if (!stop && r.ok) {
-          if (d.payment_status === 'paid') { clear(); localStorage.removeItem('ths_promo'); setS({ phase: 'paid', order: d }); return; }
+          if (d.payment_status === 'paid') { clear(); localStorage.removeItem('ths_promo'); localStorage.removeItem('ths_pending_order'); setS({ phase: 'paid', order: d }); return; }
           if (d.payment_status === 'failed') { setS({ phase: 'failed', order: d }); return; }
         }
       } catch {}

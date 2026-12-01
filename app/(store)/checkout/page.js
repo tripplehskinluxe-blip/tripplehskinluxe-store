@@ -21,6 +21,22 @@ export default function Checkout() {
   const { lines, loading } = useCartLines();
   const { delivery, store } = useSettings();
   const [step, setStep] = useState(1);
+  // An order sent to Paystack but not yet paid stays open. If the customer comes back here, show it with a way back to payment.
+  const [waiting, setWaiting] = useState(null);
+  useEffect(() => {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem('ths_pending_order') || 'null'); } catch {}
+    if (!saved || !saved.reference) return;
+    if (Date.now() - saved.at > 72 * 3600 * 1000) { localStorage.removeItem('ths_pending_order'); return; }
+    fetch('/api/orders/status?reference=' + encodeURIComponent(saved.reference))
+      .then((r) => r.json())
+      .then((d) => {
+        if (d && d.payment_status === 'unpaid' && d.payment_url) setWaiting({ ...saved, payment_url: d.payment_url });
+        else if (d && d.error) localStorage.removeItem('ths_pending_order');
+        else if (d && d.payment_status && d.payment_status !== 'unpaid') localStorage.removeItem('ths_pending_order');
+      })
+      .catch(() => {});
+  }, []);
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
   const [promo, setPromo] = useState(null);
@@ -90,6 +106,7 @@ export default function Checkout() {
       }
       if (r.status === 409 && (data.code === 'PRICE_CHANGED' || data.code === 'PROMO_INVALID')) { toast(data.error); setBusy(false); setTimeout(() => window.location.reload(), 2500); return; }
       if (!r.ok) { toast(data.error || 'We could not place your order'); setBusy(false); return; }
+      localStorage.setItem('ths_pending_order', JSON.stringify({ reference: data.reference, order_number: data.order_number, at: Date.now() }));
       window.location.href = data.authorization_url; // Paystack's hosted payment page. The bag is cleared once payment is confirmed.
     } catch { toast('Network error. Please try again.'); setBusy(false); }
   }
@@ -127,6 +144,7 @@ export default function Checkout() {
     <>
       
       <div className="ph"><div className="container"><h1>Checkout</h1><p>Secure checkout, powered by Paystack</p><div className="pg-track"><img src="/icons/checkout.png" alt="" /></div></div></div>
+      {waiting && (<div className="container" style={{ paddingTop: 26 }}><div className="box"><b>Order {waiting.order_number} is waiting for payment</b><p className="sm mut" style={{ marginTop: 6 }}>Your order is still open. Complete the payment at any time before it is cancelled automatically.</p><a className="btn" style={{ marginTop: 12 }} href={waiting.payment_url}>Go back to payment page</a></div></div>)}
       <div className="container"><div className="two">
         <div>
           <details className="sum ck-m"><summary style={{ cursor: 'pointer', fontWeight: 600 }}>Order summary · {naira(t.total)} <span className="mut sm">(tap to view)</span></summary><div style={{ marginTop: 14 }}>{summary}</div></details>
