@@ -23,7 +23,7 @@ export async function POST(req) {
   const c = await lockCheck(db, subjects);
   if (c.error) return NextResponse.json({ error: 'Order tracking is temporarily unavailable. Please try again shortly.' }, { status: 503 });     // fail closed
   if (c.until) { const l = lockedReply(c.until); return NextResponse.json(l.body, { status: l.status }); }
-  const { data: o } = await db.from('orders').select('id,order_number,status,total_ngn,created_at,customer_phone,delivery_method,payment_status,channel,payment_url').eq('order_number', num).maybeSingle();
+  const { data: o } = await db.from('orders').select('id,order_number,status,total_ngn,created_at,customer_phone,delivery_method,payment_status,channel').eq('order_number', num).maybeSingle();
   if (!o || !o.customer_phone || last10(o.customer_phone) !== last10(phone)) {
     const f = await lockFail(db, subjects);
     if (f.until) { const l = lockedReply(f.until); return NextResponse.json(l.body, { status: l.status }); }
@@ -36,6 +36,6 @@ export async function POST(req) {
   let rstat = null;
   if (o.status === 'cancelled' && o.payment_status === 'paid') { const { data: rf } = await db.from('order_refunds').select('status').eq('order_id', o.id).maybeSingle(); rstat = rf?.status || null; }
   return NextResponse.json({ order_number: o.order_number, status: o.status, delivery_method: o.delivery_method, can_cancel: customerCanCancel(o), paid: o.payment_status === 'paid',
-    payment_url: o.payment_status === 'unpaid' && o.status !== 'cancelled' ? o.payment_url || null : null,
+    payment_url: o.payment_status === 'unpaid' && o.status !== 'cancelled' ? ((await db.from('orders').select('payment_url').eq('id', o.id).maybeSingle()).data?.payment_url || null) : null,
     refund: o.status === 'cancelled' ? (o.payment_status === 'refunded' ? 'issued' : o.payment_status === 'paid' ? (rstat === 'awaiting_approval' || !rstat ? 'review' : 'pending') : null) : null, review_token, total: o.total_ngn, created_at: o.created_at, items: items || [] });
 }

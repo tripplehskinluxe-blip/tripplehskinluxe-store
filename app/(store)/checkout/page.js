@@ -15,27 +15,34 @@ import { useSettings } from '@/components/SettingsProvider';
 import { naira } from '@/lib/format.js';
 
 
+// Reads the order saved before the customer was sent to Paystack. Forgets it once it is paid, cancelled or failed.
+async function waitingFromStorage() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('ths_pending_order') || 'null'); } catch {}
+  if (!saved || !saved.reference) return null;
+  if (Date.now() - saved.at > 72 * 3600 * 1000) { localStorage.removeItem('ths_pending_order'); return null; }
+  let d = null;
+  try { d = await (await fetch('/api/orders/status?reference=' + encodeURIComponent(saved.reference))).json(); } catch { d = null; }
+  if (d && (d.payment_status === 'paid' || d.payment_status === 'failed' || d.status === 'cancelled' || d.error)) { localStorage.removeItem('ths_pending_order'); return null; }
+  const link = (d && d.payment_url) || saved.payment_url || null;
+  return link ? { ...saved, payment_url: link } : null;
+}
+
 export default function Checkout() {
   const router = useRouter();
   const { cart, clear, toast } = useCart();
   const { lines, loading } = useCartLines();
   const { delivery, store } = useSettings();
   const [step, setStep] = useState(1);
-  // An order sent to Paystack but not yet paid stays open. If the customer comes back here, show it with a way back to payment.
+  // An order sent to Paystack but not yet paid stays open. Going back here shows it, with a way back to payment.
+  // Runs on first load AND when the browser restores this page from history (PC restores it without reloading).
   const [waiting, setWaiting] = useState(null);
   useEffect(() => {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem('ths_pending_order') || 'null'); } catch {}
-    if (!saved || !saved.reference) return;
-    if (Date.now() - saved.at > 72 * 3600 * 1000) { localStorage.removeItem('ths_pending_order'); return; }
-    fetch('/api/orders/status?reference=' + encodeURIComponent(saved.reference))
-      .then((r) => r.json())
-      .then((d) => {
-        if (d && d.payment_status === 'unpaid' && d.payment_url) setWaiting({ ...saved, payment_url: d.payment_url });
-        else if (d && d.error) localStorage.removeItem('ths_pending_order');
-        else if (d && d.payment_status && d.payment_status !== 'unpaid') localStorage.removeItem('ths_pending_order');
-      })
-      .catch(() => {});
+    const checkWaiting = () => waitingFromStorage().then((w) => setWaiting(w));
+    checkWaiting();
+    const onShow = (e) => { if (e.persisted) { setBusy(false); checkWaiting(); } };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
   }, []);
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
@@ -106,7 +113,7 @@ export default function Checkout() {
       }
       if (r.status === 409 && (data.code === 'PRICE_CHANGED' || data.code === 'PROMO_INVALID')) { toast(data.error); setBusy(false); setTimeout(() => window.location.reload(), 2500); return; }
       if (!r.ok) { toast(data.error || 'We could not place your order'); setBusy(false); return; }
-      localStorage.setItem('ths_pending_order', JSON.stringify({ reference: data.reference, order_number: data.order_number, at: Date.now() }));
+      localStorage.setItem('ths_pending_order', JSON.stringify({ reference: data.reference, order_number: data.order_number, payment_url: data.authorization_url, at: Date.now() }));
       window.location.href = data.authorization_url; // Paystack's hosted payment page. The bag is cleared once payment is confirmed.
     } catch { toast('Network error. Please try again.'); setBusy(false); }
   }
