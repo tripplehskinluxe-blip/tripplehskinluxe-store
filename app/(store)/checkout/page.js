@@ -37,6 +37,20 @@ export default function Checkout() {
   // An order sent to Paystack but not yet paid stays open. Going back here shows it, with a way back to payment.
   // Runs on first load AND when the browser restores this page from history (PC restores it without reloading).
   const [waiting, setWaiting] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  // Cancels the unpaid order and returns its stock. Same rules as the cancel on the track-order page.
+  async function cancelWaiting() {
+    if (!waiting || cancelling) return;
+    if (!window.confirm('Cancel this order?')) return;
+    setCancelling(true);
+    try {
+      const r = await fetch('/api/orders/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_number: waiting.order_number, phone: waiting.phone || '' }) });
+      const data = await r.json().catch(() => ({}));
+      if (r.ok) { localStorage.removeItem('ths_pending_order'); setWaiting(null); toast('Order cancelled.'); }
+      else toast(data.error || 'We could not cancel this order. Please message us on WhatsApp.');
+    } catch { toast('Network error. Please try again.'); }
+    setCancelling(false);
+  }
   useEffect(() => {
     const checkWaiting = () => waitingFromStorage().then((w) => setWaiting(w));
     checkWaiting();
@@ -113,7 +127,7 @@ export default function Checkout() {
       }
       if (r.status === 409 && (data.code === 'PRICE_CHANGED' || data.code === 'PROMO_INVALID')) { toast(data.error); setBusy(false); setTimeout(() => window.location.reload(), 2500); return; }
       if (!r.ok) { toast(data.error || 'We could not place your order'); setBusy(false); return; }
-      localStorage.setItem('ths_pending_order', JSON.stringify({ reference: data.reference, order_number: data.order_number, payment_url: data.authorization_url, at: Date.now() }));
+      localStorage.setItem('ths_pending_order', JSON.stringify({ reference: data.reference, order_number: data.order_number, phone: d.phone, payment_url: data.authorization_url, at: Date.now() }));
       window.location.href = data.authorization_url; // Paystack's hosted payment page. The bag is cleared once payment is confirmed.
     } catch { toast('Network error. Please try again.'); setBusy(false); }
   }
@@ -151,7 +165,15 @@ export default function Checkout() {
     <>
       
       <div className="ph"><div className="container"><h1>Checkout</h1><p>Secure checkout, powered by Paystack</p><div className="pg-track"><img src="/icons/checkout.png" alt="" /></div></div></div>
-      {waiting && (<div className="container" style={{ paddingTop: 26 }}><div className="box"><b>Order {waiting.order_number} is waiting for payment</b><p className="sm mut" style={{ marginTop: 6 }}>Your order is still open. Complete the payment at any time before it is cancelled automatically.</p><a className="btn" style={{ marginTop: 12 }} href={waiting.payment_url}>Go back to payment page</a></div></div>)}
+      {waiting && (
+        <div role="status" style={{ position: 'fixed', left: 0, right: 0, bottom: 72, zIndex: 60, padding: '14px 16px', background: '#B42318', color: '#fff', boxShadow: '0 -8px 24px rgba(0,0,0,.2)', textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Your order is still open.</div>
+          <a href={waiting.payment_url} style={{ display: 'inline-block', background: '#fff', color: '#B42318', padding: '10px 18px', borderRadius: 999, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>Go back to payment page</a>
+          <div style={{ marginTop: 10 }}>
+            <button type="button" onClick={cancelWaiting} disabled={cancelling} style={{ background: 'transparent', color: '#fff', border: '1.5px solid #fff', padding: '5px 14px', borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{cancelling ? 'Cancelling…' : 'Cancel order and return stock'}</button>
+          </div>
+        </div>
+      )}
       <div className="container"><div className="two">
         <div>
           <details className="sum ck-m"><summary style={{ cursor: 'pointer', fontWeight: 600 }}>Order summary · {naira(t.total)} <span className="mut sm">(tap to view)</span></summary><div style={{ marginTop: 14 }}>{summary}</div></details>

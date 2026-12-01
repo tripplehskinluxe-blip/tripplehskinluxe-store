@@ -67,9 +67,9 @@ export default function TrackOrder() {
             )}
             {res.payment_url && (
               <div className="box" style={{ marginTop: 16 }}>
-                <b>Payment not complete</b>
-                <p className="sm mut" style={{ marginTop: 6 }}>Your order is still open. You can complete the payment at any time before it is cancelled automatically.</p>
-                <a className="btn" style={{ marginTop: 12 }} href={res.payment_url}>Go back to payment page</a>
+                <b style={{ color: '#B42318' }}>Your order is still open.</b>
+                <p className="sm mut" style={{ marginTop: 6 }}></p>
+                <a className="btn" style={{ marginTop: 12, background: '#B42318', borderColor: '#B42318' }} href={res.payment_url}>Go back to payment page</a>
               </div>
             )}
             {res.can_cancel && (
