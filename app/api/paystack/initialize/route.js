@@ -124,5 +124,8 @@ export async function POST(req) {
     await db.from('orders').update({ payment_status: 'failed' }).eq('paystack_reference', reference);
     return json({ error: 'Payment could not be started. Please try again.' }, 502);
   }
+  // Keep the payment page on the order, so the customer can go back to it while the order is still open.
+  const { error: saveLinkErr } = await db.from('orders').update({ payment_url: tx.authorization_url }).eq('paystack_reference', reference);
+  if (saveLinkErr) console.error('payment_url save', saveLinkErr.message);
   return json({ authorization_url: tx.authorization_url, reference, order_number: orderNumber });
 }

@@ -7,7 +7,7 @@ import { dbConfigured } from '@/lib/config.js';
 
 export const runtime = 'nodejs';
 
-const read = (db, ref) => db.from('orders').select('order_number,payment_status,status,delivery_method').eq('paystack_reference', ref).maybeSingle();
+const read = (db, ref) => db.from('orders').select('order_number,payment_status,status,delivery_method,payment_url').eq('paystack_reference', ref).maybeSingle();
 
 // Used by the confirmation page. Returns no personal data; the reference is an unguessable id.
 // Safety net: if the order is still unpaid, ask PAYSTACK (never the browser) whether it was paid, at most once every ~8 seconds
@@ -25,5 +25,8 @@ export async function GET(req) {
     try { await settlePayment(db, ref); } catch (e) { console.error('status fallback failed', e?.message || e); }
     ({ data } = await read(db, ref));
   }
-  return NextResponse.json(data);
+  // The payment page is shown only while the order is still open for payment.
+  const open = data.payment_status === 'unpaid' && data.status !== 'cancelled' && !!data.payment_url;
+  const { payment_url, ...rest } = data;
+  return NextResponse.json(open ? { ...rest, payment_url } : rest);
 }

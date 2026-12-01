@@ -21,18 +21,19 @@ function Inner() {
       return;
     }
     if (!ref) { setS({ phase: 'missing' }); return; }
-    let tries = 0, stop = false;
+    let tries = 0, stop = false, last = null;
     const tick = async () => {
       try {
         const r = await fetch('/api/orders/status?reference=' + encodeURIComponent(ref));
-        const d = await r.json();
+        const d = await r.json(); last = d;
+        if (!stop && r.ok && d.payment_url && d.payment_status === 'unpaid' && tries >= 2) setS((p) => (p.phase === 'loading' ? { phase: 'pending', order: d } : p));
         if (!stop && r.ok) {
           if (d.payment_status === 'paid') { clear(); localStorage.removeItem('ths_promo'); setS({ phase: 'paid', order: d }); return; }
           if (d.payment_status === 'failed') { setS({ phase: 'failed', order: d }); return; }
         }
       } catch {}
       if (stop) return;
-      if (++tries < 12) setTimeout(tick, 3000); else setS({ phase: 'pending' });
+      if (++tries < 12) setTimeout(tick, 3000); else setS({ phase: 'pending', order: last });
     };
     tick();
     return () => { stop = true; };
@@ -43,7 +44,7 @@ function Inner() {
   if (s.phase === 'loading') return <div className="container center" style={{ padding: '110px 20px' }}><h2>Confirming your payment…</h2><p className="mut" style={{ marginTop: 10 }}>This usually takes a few seconds. Please don&apos;t close this page.</p></div>;
   if (s.phase === 'missing') return <div className="container"><div className="empty" style={{ padding: '110px 0' }}><h3>We couldn&apos;t find that order</h3><p>If you were charged, message us and we&apos;ll sort it out.</p><a className="btn" href={wa('')} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></div></div>;
   if (s.phase === 'failed') return <div className="container"><div className="empty" style={{ padding: '110px 0' }}><h3>Payment didn&apos;t go through</h3><p>No money was taken for order {s.order.order_number}. You can try again.</p><Link className="btn" href="/cart">Back to bag</Link></div></div>;
-  if (s.phase === 'pending') return <div className="container"><div className="empty" style={{ padding: '110px 0' }}><h3>Still confirming…</h3><p>Your payment is taking longer than usual. We&apos;ll email you as soon as it&apos;s confirmed. You can also check with us on WhatsApp.</p><a className="btn" href={wa('')} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></div></div>;
+  if (s.phase === 'pending') return <div className="container"><div className="empty" style={{ padding: '110px 0' }}>{s.order && s.order.payment_url ? (<><h3>Your payment is not complete yet</h3><p>Your order is still open. You can complete the payment at any time before it is cancelled automatically.</p><a className="btn" href={s.order.payment_url}>Go back to payment page</a></>) : (<><h3>Still confirming…</h3><p>Your payment is taking longer than usual. We&apos;ll email you as soon as it&apos;s confirmed. You can also check with us on WhatsApp.</p></>)}<a className="btn" href={wa('')} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></div></div>;
 
   const o = s.order;
   const num = demo ? o.number : o.order_number;

@@ -65,6 +65,13 @@ export default function TrackOrder() {
             {res.status === 'delivered' && res.review_token && (
               <p style={{ marginTop: 18 }}><a className="btn ghost s" href={`/review/${res.review_token}`}>Write a review</a></p>
             )}
+            {res.payment_url && (
+              <div className="box" style={{ marginTop: 16 }}>
+                <b>Payment not complete</b>
+                <p className="sm mut" style={{ marginTop: 6 }}>Your order is still open. You can complete the payment at any time before it is cancelled automatically.</p>
+                <a className="btn" style={{ marginTop: 12 }} href={res.payment_url}>Go back to payment page</a>
+              </div>
+            )}
             {res.can_cancel && (
               <div style={{ marginTop: 18 }}>
                 {!confirming ? <button className="btn ghost s" onClick={() => setConfirming(true)}>Cancel this order</button> : (
