@@ -166,8 +166,8 @@ export default function Checkout() {
       
       <div className="ph"><div className="container"><h1>Checkout</h1><p>Secure checkout, powered by Paystack</p><div className="pg-track"><img src="/icons/checkout.png" alt="" /></div></div></div>
       {waiting && (
-        <div role="status" style={{ position: 'fixed', left: 0, right: 0, bottom: 72, zIndex: 60, padding: '14px 16px', background: '#B42318', color: '#fff', boxShadow: '0 -8px 24px rgba(0,0,0,.2)', textAlign: 'center' }}>
-          <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 10 }}>Your order is still open.</div>
+        <div role="status" style={{ maxWidth: 720, margin: '20px auto', padding: '20px 22px', borderRadius: 16, background: '#B42318', color: '#fff', boxShadow: '0 10px 30px rgba(180,35,24,.22)', textAlign: 'center' }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 2 }}>Your order is still open.</div><div style={{ fontSize: 13, opacity: 0.9, marginBottom: 12 }}>Order {waiting.order_number}</div>
           <a href={waiting.payment_url} style={{ display: 'inline-block', background: '#fff', color: '#B42318', padding: '10px 18px', borderRadius: 999, fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>Go back to payment page</a>
           <div style={{ marginTop: 10 }}>
             <button type="button" onClick={cancelWaiting} disabled={cancelling} style={{ background: 'transparent', color: '#fff', border: '1.5px solid #fff', padding: '5px 14px', borderRadius: 999, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{cancelling ? 'Cancelling…' : 'Cancel order and return stock'}</button>
